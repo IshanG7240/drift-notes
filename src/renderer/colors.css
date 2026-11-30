@@ -1,0 +1,14 @@
+[data-color=lemon]    { --bg: #FFF4A3; --ink: #3a3200; --accent: #C99400; --shade: #000; }
+[data-color=peach]    { --bg: #FFDCC2; --ink: #4a2610; --accent: #E2742B; --shade: #000; }
+[data-color=mint]     { --bg: #CDF3DA; --ink: #12391f; --accent: #2C9A58; --shade: #000; }
+[data-color=sky]      { --bg: #D3E7FF; --ink: #0f2b4b; --accent: #2F7BD4; --shade: #000; }
+[data-color=lilac]    { --bg: #E6DAFF; --ink: #2a1a52; --accent: #7A5AE0; --shade: #000; }
+[data-color=rose]     { --bg: #FFD6E4; --ink: #4d1029; --accent: #D6487A; --shade: #000; }
+[data-color=graphite] { --bg: #2C2D33; --ink: #ECECF1; --accent: #F5C542; --shade: #fff; }
+
+[data-color] {
+  --bar: color-mix(in srgb, var(--shade) 5%, transparent);
+  --hover: color-mix(in srgb, var(--shade) 9%, transparent);
+  --edge: color-mix(in srgb, var(--shade) 9%, transparent);
+  --toolbar: color-mix(in srgb, var(--bg) 93%, var(--shade));
+}

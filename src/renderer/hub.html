@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+  <link rel="stylesheet" href="colors.css">
+  <link rel="stylesheet" href="hub.css">
+  <title>Drift Notes</title>
+</head>
+<body>
+  <header class="titlebar">
+    <div class="brand"><span class="logo"><i></i><i></i><i></i></span>Drift Notes</div>
+  </header>
+
+  <div class="top">
+    <label class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="search" placeholder="Search notes" spellcheck="false" autocomplete="off">
+      <kbd id="clear" title="Clear">Esc</kbd>
+    </label>
+    <button class="new" id="new" title="New note (Ctrl+N)">
+      <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New
+    </button>
+  </div>
+
+  <main id="scroll">
+    <div class="grid" id="list"></div>
+    <div class="empty" id="empty" hidden>
+      <div class="stack"><span></span><span></span><span></span></div>
+      <h2 id="emptyTitle">No notes yet</h2>
+      <p id="emptyText">Hit <b>New</b> or press <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>N</kbd> anywhere.</p>
+    </div>
+  </main>
+
+  <footer class="foot"><span id="count"></span><button id="front" class="link">Bring notes to front</button></footer>
+  <script src="hub.js"></script>
+</body>
+</html>

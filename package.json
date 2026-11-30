@@ -1,0 +1,14 @@
+{
+  "name": "drift-notes",
+  "productName": "Drift Notes",
+  "version": "1.0.0",
+  "description": "Smooth, animated sticky notes for the desktop",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^45.5.0"
+  }
+}

@@ -1,0 +1,61 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <link rel="stylesheet" href="colors.css">
+  <link rel="stylesheet" href="note.css">
+  <title>Note</title>
+</head>
+<body>
+  <div class="note loading" id="note">
+    <header class="bar">
+      <button class="btn" id="btnNew" title="New note (Ctrl+N)">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button class="btn" id="btnHub" title="All notes">
+        <svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></svg>
+      </button>
+      <div class="grow"></div>
+      <button class="btn" id="btnColor" title="Color">
+        <svg viewBox="0 0 24 24"><path d="M12 3.5s6 6.3 6 10.5a6 6 0 0 1-12 0c0-4.2 6-10.5 6-10.5z"/></svg>
+      </button>
+      <button class="btn" id="btnPin" title="Keep on top">
+        <svg viewBox="0 0 24 24"><path d="M12 17v5"/><path d="M5 17h14v-1.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V6h1a2 2 0 0 0 0-4H8a2 2 0 0 0 0 4h1v4.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24Z"/></svg>
+      </button>
+      <button class="btn danger" id="btnDelete" title="Delete note (Ctrl+D)">
+        <svg viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        <span class="label">Delete</span>
+      </button>
+      <button class="btn" id="btnHide" title="Hide to screen edge (Ctrl+H)">
+        <svg viewBox="0 0 24 24"><path d="M6 12h12"/></svg>
+      </button>
+      <button class="btn" id="btnClose" title="Close (Ctrl+W)">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </header>
+
+    <div class="palette" id="palette"></div>
+
+    <div class="content" id="editor" contenteditable="true" spellcheck="true" data-placeholder="Take a note…"></div>
+
+    <div class="tools" id="tools">
+      <button class="tbtn" data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+      <button class="tbtn" data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+      <button class="tbtn" data-cmd="underline" title="Underline (Ctrl+U)"><u>U</u></button>
+      <button class="tbtn" data-cmd="strikeThrough" title="Strikethrough (Ctrl+Shift+X)"><s>S</s></button>
+      <span class="sep"></span>
+      <button class="tbtn" data-cmd="check" title="Checklist (Ctrl+Shift+L)">
+        <svg viewBox="0 0 24 24"><rect x="3" y="4" width="6" height="6" rx="1.5"/><path d="m3.5 17 2 2 3.5-4M13 7h8M13 17h8"/></svg>
+      </button>
+      <button class="tbtn" data-cmd="bullet" title="Bulleted list">
+        <svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>
+      </button>
+    </div>
+
+    <div class="grip" id="grip" title="Resize"></div>
+    <div class="cover" id="cover" title="Click to open"></div>
+  </div>
+  <script src="note.js"></script>
+</body>
+</html>

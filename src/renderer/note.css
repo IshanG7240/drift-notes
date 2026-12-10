@@ -250,27 +250,61 @@ ul.checklist > li[data-checked=true]::before {
   background: var(--accent);
   opacity: 0;
   pointer-events: none;
-  transition: opacity .3s, width .45s cubic-bezier(.3, 1.5, .5, 1), height .45s cubic-bezier(.3, 1.5, .5, 1);
 }
-.note[data-tuck=left]::after  { right: 6px; top: 50%; width: 4px; height: 0; translate: 0 -50%; }
-.note[data-tuck=right]::after { left: 6px;  top: 50%; width: 4px; height: 0; translate: 0 -50%; }
-.note[data-tuck=top]::after   { bottom: 6px; left: 50%; height: 4px; width: 0; translate: -50% 0; }
-.note[data-tuck=bottom]::after{ top: 6px;    left: 50%; height: 4px; width: 0; translate: -50% 0; }
-.note[data-tuck=left][data-mode=tuck]::after, .note[data-tuck=right][data-mode=tuck]::after { height: 46px; opacity: .9; animation: breatheV 2.8s ease-in-out infinite; }
-.note[data-tuck=top][data-mode=tuck]::after, .note[data-tuck=bottom][data-mode=tuck]::after { width: 46px; opacity: .9; animation: breatheH 2.8s ease-in-out infinite; }
-.note[data-mode=peek]::after { opacity: 0; }
-@keyframes breatheV { 50% { height: 28px; opacity: .5; } }
-@keyframes breatheH { 50% { width: 28px; opacity: .5; } }
+/* the tab grows with `scale` (compositor only) rather than animating width/height (layout + paint) */
+.note[data-tuck=left]::after  { right: 4px; top: var(--tab, 50%); width: 3px; height: min(40px, calc(var(--strip, 80px) - 20px)); translate: 0 -50%; scale: 1 0; }
+.note[data-tuck=right]::after { left: 4px;  top: var(--tab, 50%); width: 3px; height: min(40px, calc(var(--strip, 80px) - 20px)); translate: 0 -50%; scale: 1 0; }
+.note[data-tuck=top]::after   { bottom: 4px; left: var(--tab, 50%); height: 3px; width: min(40px, calc(var(--strip, 80px) - 20px)); translate: -50% 0; scale: 0 1; }
+.note[data-tuck=bottom]::after{ top: 4px;    left: var(--tab, 50%); height: 3px; width: min(40px, calc(var(--strip, 80px) - 20px)); translate: -50% 0; scale: 0 1; }
+.note[data-mode=tuck]::after { scale: 1; opacity: .9; }
 
-/* while peeking, the note leans out a little like it's curious */
-.note[data-tuck] { transition: color .35s, box-shadow .35s, rotate .45s cubic-bezier(.3, 1.6, .5, 1), scale .45s cubic-bezier(.3, 1.6, .5, 1); }
-.note[data-tuck=left][data-mode=peek]   { rotate: 1.6deg; }
-.note[data-tuck=right][data-mode=peek]  { rotate: -1.6deg; }
-.note[data-tuck=top][data-mode=peek]    { rotate: -1deg; }
-.note[data-tuck=bottom][data-mode=peek] { rotate: 1deg; }
-.note[data-mode=peek] { scale: .985; box-shadow: 0 0 0 1px var(--edge), 0 3px 10px rgba(0, 0, 0, .26); }
+/* each tucked card shows its title in its strip, and casts a shadow onto the card beneath */
+.edge-label {
+  display: none; position: absolute; z-index: 10; pointer-events: none;
+  font-size: 12px; font-weight: 650; line-height: 14px; color: var(--ink); opacity: .85;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.note[data-tuck] .edge-label { display: block; opacity: 0; transition: opacity .14s ease; }
+.note[data-mode=tuck] .edge-label { opacity: .85; transition: opacity .22s ease .1s; }
+.note[data-tuck=left] .edge-label, .note[data-tuck=right] .edge-label {
+  writing-mode: vertical-rl; top: var(--tab, 50%); translate: 0 -50%;
+  max-height: calc(var(--strip, 200px) - 14px);
+}
+.note[data-tuck=right] .edge-label { left: 11px; }
+.note[data-tuck=left] .edge-label  { right: 11px; rotate: 180deg; }
+.note[data-tuck=top] .edge-label, .note[data-tuck=bottom] .edge-label {
+  left: var(--tab, 50%); translate: -50% 0; max-width: calc(var(--strip, 200px) - 14px);
+}
+.note[data-tuck=top] .edge-label    { bottom: 11px; }
+.note[data-tuck=bottom] .edge-label { top: 11px; }
+.note[data-tuck=left][data-mode=tuck], .note[data-tuck=right][data-mode=tuck] { box-shadow: 0 0 0 1px var(--edge), 0 -3px 8px rgba(0, 0, 0, .22); }
+.note[data-tuck=top][data-mode=tuck], .note[data-tuck=bottom][data-mode=tuck] { box-shadow: 0 0 0 1px var(--edge), -3px 0 8px rgba(0, 0, 0, .22); }
+/* keep the buttons' own hover/press transitions: a bare `transition: opacity` here used to replace them */
+.note[data-tuck] .bar > * { transition: opacity .2s ease .04s, background-color .15s, color .15s, transform .15s cubic-bezier(.3, 1.5, .5, 1); }
+.note[data-tuck] .content { transition: opacity .2s ease .04s; }
+.note[data-mode=tuck] .bar > *, .note[data-mode=tuck] .content { opacity: 0; transition: opacity .14s ease; }
+
+/* while peeking, the card lifts a little off the stack */
+.note[data-mode=peek] { box-shadow: 0 0 0 1px var(--edge), 0 6px 18px rgba(0, 0, 0, .28); }
+.note[data-mode=peek]::after { opacity: 0; }
+.note[data-tuck] { will-change: transform; }
+/* Hover motion animates transform only, so it runs on the compositor. A box-shadow transition here would
+   repaint the whole blurred card on every frame, so the shadow switches at once and stays hidden by the motion.
+   Peeking out: a short, decisive ease-out. Tucking back: a calm ease that settles. Opening matches the window's slide. */
+.note[data-tuck][data-mode=peek] { transition: color .35s, transform .24s cubic-bezier(.22, 1, .36, 1); }
+.note[data-tuck][data-mode=open] { transition: color .35s, box-shadow .3s ease, transform .38s cubic-bezier(.16, 1, .3, 1); }
+.note[data-tuck][data-mode=tuck] { transition: color .35s, transform .28s cubic-bezier(.4, 0, .2, 1); }
+/* tucked: the card slides almost off the screen edge, leaving a 30px strip; peeking slides it back in */
+.note[data-tuck=right][data-mode=tuck]  { transform: translateX(170px); }
+.note[data-tuck=left][data-mode=tuck]   { transform: translateX(-170px); }
+.note[data-tuck=bottom][data-mode=tuck] { transform: translateY(170px); }
+.note[data-tuck=top][data-mode=tuck]    { transform: translateY(-170px); }
+.note[data-tuck]::after { transition: opacity .2s, scale .25s cubic-bezier(.22, 1, .36, 1); }
+.note[data-mode=tuck]:hover .edge-label { opacity: 1; }
+.note[data-mode=tuck]:hover::after { opacity: 1; }
 .note[data-mode=tuck] .tools, .note[data-mode=peek] .tools { opacity: 0; transform: translateY(calc(100% + 12px)); }
 .note[data-mode=tuck] .grip, .note[data-mode=peek] .grip { display: none; }
+
 /* ---------- resize grip ---------- */
 .grip {
   position: absolute;
@@ -285,3 +319,8 @@ ul.checklist > li[data-checked=true]::before {
       color-mix(in srgb, var(--shade) 22%, transparent) 68% 74%, transparent 74%);
 }
 .note:hover .grip { opacity: 1; }
+
+/* motion stays short and cheap (opacity, colour, transform only); nothing loops forever */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

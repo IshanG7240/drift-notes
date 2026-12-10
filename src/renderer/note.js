@@ -1,12 +1,12 @@
 'use strict';
-const id = new URLSearchParams(location.search).get('id');
+const params = new URLSearchParams(location.search);
+let id = params.get('id');
 const $ = (s) => document.querySelector(s);
 const noteEl = $('#note'), editor = $('#editor'), palette = $('#palette');
-const btnPin = $('#btnPin'), btnDel = $('#btnDelete');
+const btnPin = $('#btnPin'), btnDel = $('#btnDelete'), edgeLabel = $('#edgeLabel');
 const COLORS = ['lemon', 'peach', 'mint', 'sky', 'lilac', 'rose', 'graphite'];
-const SPRING = 'cubic-bezier(.2,.9,.25,1.12)';
 
-let lastHtml = '', fontSize = 15, pinned = false, leaving = false, saveTimer, delTimer;
+let lastHtml = '', fontSize = 15, pinned = false, leaving = false, saveTimer;
 
 // ---------- palette ----------
 COLORS.forEach((c, i) => {
@@ -16,9 +16,8 @@ COLORS.forEach((c, i) => {
   b.title = c[0].toUpperCase() + c.slice(1);
   b.style.setProperty('--i', i);
   b.addEventListener('click', () => {
-    const r = b.getBoundingClientRect(), n = noteEl.getBoundingClientRect();
-    setColor(c, r.left + r.width / 2 - n.left, r.top + r.height / 2 - n.top);
-    setTimeout(() => togglePalette(false), 120);
+    setColor(c);
+    togglePalette(false);
   });
   palette.append(b);
 });
@@ -28,25 +27,16 @@ function togglePalette(open = !palette.classList.contains('open')) {
   $('#btnColor').classList.toggle('on', open);
 }
 
-function setColor(c, x, y) {
+function setColor(c) {
   if (c === noteEl.dataset.color) return;
-  const wash = document.createElement('div');
-  wash.className = 'wash';
-  wash.dataset.color = c;
-  wash.style.setProperty('--x', x + 'px');
-  wash.style.setProperty('--y', y + 'px');
-  noteEl.prepend(wash);
-  wash.addEventListener('animationend', () => {
-    noteEl.dataset.color = c;
-    wash.remove();
-  });
+  noteEl.dataset.color = c;
   markDot(c);
   api.update(id, { color: c });
 }
 const markDot = (c) => palette.querySelectorAll('.dot').forEach((d) => d.classList.toggle('sel', d.dataset.color === c));
 
 // ---------- load ----------
-(async function init() {
+async function init() {
   const n = await api.get(id);
   if (!n) return api.close(id);
   noteEl.dataset.color = n.color;
@@ -58,16 +48,14 @@ const markDot = (c) => palette.querySelectorAll('.dot').forEach((d) => d.classLi
   markDot(n.color);
   if (n.tuck) applyMode(n.tuck, 'tuck');
   refresh();
-  requestAnimationFrame(() => {
-    noteEl.classList.remove('loading');
-    noteEl.animate(
-      [{ opacity: 0, transform: 'scale(.9) translateY(14px)' }, { opacity: 1, transform: 'none' }],
-      { duration: 520, easing: SPRING },
-    );
-    if (document.hasFocus()) noteEl.classList.add('focused');
-    if (!n.html) focusEnd();
-  });
-})();
+  noteEl.classList.remove('loading');
+  api.ready();
+  if (document.hasFocus()) noteEl.classList.add('focused');
+  if (!n.html) focusEnd();
+}
+// a pre-loaded spare window waits to be handed a note
+if (params.get('spare')) api.onAssign((nid) => { id = nid; init(); });
+else init();
 
 function focusEnd() {
   editor.focus();
@@ -80,11 +68,19 @@ function focusEnd() {
 }
 
 // ---------- saving ----------
+// the note's first line, read from the markup (innerText skips text hidden while tucked)
+const decoder = document.createElement('textarea');
+function firstLine() {
+  decoder.innerHTML = editor.innerHTML.replace(/<(br|\/div|\/p|\/li)[^>]*>/gi, '\n').replace(/<[^>]+>/g, '');
+  return decoder.value.split('\n').map((l) => l.trim()).find(Boolean) || '';
+}
+let label = '';
 function refresh() {
   const empty = editor.textContent.trim() === '' && !editor.querySelector('li');
   editor.classList.toggle('empty', empty);
-  const first = editor.innerText.split('\n').find((l) => l.trim());
-  document.title = first ? first.trim().slice(0, 60) : 'Note';
+  label = firstLine();
+  document.title = label.slice(0, 60) || 'Note';
+  setEdgeLabel();
 }
 function queueSave() { clearTimeout(saveTimer); saveTimer = setTimeout(flush, 300); }
 function flush() {
@@ -215,7 +211,6 @@ editor.addEventListener('keydown', (e) => {
 // ---------- text size ----------
 function zoom(d) {
   fontSize = d === 0 ? 15 : Math.min(30, Math.max(11, fontSize + d));
-  editor.animate([{ opacity: .6 }, { opacity: 1 }], { duration: 180 });
   editor.style.fontSize = fontSize + 'px';
   api.update(id, { fontSize });
 }
@@ -242,87 +237,102 @@ function hideNote() {
   if (leaving) return;
   flush();
   togglePalette(false);
-  noteEl.animate(
-    [{ transform: 'none' }, { transform: 'scale(.96)' }, { transform: 'none' }],
-    { duration: 380, easing: 'cubic-bezier(.3,1.4,.5,1)' },
-  );
   api.hide(id);
 }
 
-function askDelete() {
-  if (btnDel.classList.contains('confirm')) return deleteNote();
-  btnDel.classList.add('confirm');
-  clearTimeout(delTimer);
-  delTimer = setTimeout(() => btnDel.classList.remove('confirm'), 2600);
-}
-btnDel.addEventListener('click', askDelete);
-
-function vanish(frames, duration, easing) {
-  return new Promise((res) => {
-    noteEl.animate(frames, { duration, easing, fill: 'forwards' }).onfinish = res;
-  });
-}
-
-async function deleteNote(alreadyRemoved = false) {
+function deleteNote() {
   if (leaving) return;
   leaving = true;
   clearTimeout(saveTimer);
-  await vanish(
-    [{ opacity: 1, transform: 'none', filter: 'blur(0)' },
-     { opacity: 0, transform: 'scale(.8) rotate(-4deg) translateY(18px)', filter: 'blur(4px)' }],
-    320, 'cubic-bezier(.55,0,.75,.2)',
-  );
-  if (!alreadyRemoved) api.remove(id);
+  api.remove(id);
 }
+btnDel.addEventListener('click', deleteNote);
 
-async function closeNote() {
+function closeNote() {
   if (leaving) return;
   // closing an empty note just throws it away, like paper
   if (editor.textContent.trim() === '' && !editor.querySelector('li')) return deleteNote();
   flush();
   leaving = true;
-  await vanish(
-    [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.92) translateY(6px)' }],
-    190, 'cubic-bezier(.4,0,1,1)',
-  );
   api.close(id);
 }
 
-api.onBye(() => deleteNote(true));
-api.onFlash(() => {
-  noteEl.animate(
-    [{ transform: 'none' }, { transform: 'scale(1.035) rotate(-.6deg)' }, { transform: 'scale(.99) rotate(.4deg)' }, { transform: 'none' }],
-    { duration: 520, easing: 'ease-in-out' },
-  );
-});
-
 // ---------- peek (tucked on a screen edge) ----------
 // tucked → hover peeks → click opens → leave/blur hides again
-let tuck = null, mode = null, retractTimer;
+// Hover modes are applied here at once (the CSS transition starts on this frame) and then reported to main,
+// which moves/raises the window and echoes its authoritative mode back via onMode.
+let tuck = null, mode = null, retractTimer = null, ignoring = false, strip = null, pointer = null;
+// main refuses a peek when another card covers this one under the cursor; then hold off briefly, so forwarded
+// mousemoves can't turn into a request per event (a time limit, so it can never block a real hover for long)
+let asked = null, refusedAt = -1e9;
+const MARGIN = 14, TUCK_SHIFT = 170; // must match main.js MARGIN and the translate() in note.css
+function setLocalMode(m) { asked = m; applyMode(tuck, m); api.setMode(id, m); }
+// peek the moment the mouse is over the card
+function wantPeek() {
+  clearTimeout(retractTimer); retractTimer = null;
+  if (tuck && mode === 'tuck' && performance.now() - refusedAt > 200) setLocalMode('peek');
+}
+function leaveCard(delay) {
+  if (!tuck || mode === 'tuck' || retractTimer || (mode === 'open' && document.hasFocus())) return;
+  retractTimer = setTimeout(() => { retractTimer = null; if (tuck && mode !== 'tuck') setLocalMode('tuck'); }, delay);
+}
+function setIgnore(on) { if (on !== ignoring) { ignoring = on; api.ignore(on); } }
+// Hit-test against the card's resting rect for the current mode: pure arithmetic, no layout read per mousemove,
+// and stable while the transform is mid-transition. Tucked, only this card's own uncovered strip of the stack
+// counts: covered windows still receive forwarded mousemoves, so the whole card would peek the ones beneath.
+function overCard(x, y) {
+  let l = MARGIN, t = MARGIN, r = innerWidth - MARGIN, b = innerHeight - MARGIN;
+  if (tuck && mode === 'tuck') {
+    if (tuck === 'right') { l += TUCK_SHIFT; r += TUCK_SHIFT; } else if (tuck === 'left') { l -= TUCK_SHIFT; r -= TUCK_SHIFT; }
+    else if (tuck === 'bottom') { t += TUCK_SHIFT; b += TUCK_SHIFT; } else { t -= TUCK_SHIFT; b -= TUCK_SHIFT; }
+    if (strip && (tuck === 'left' || tuck === 'right')) { t = Math.max(t, strip.lo); b = Math.min(b, strip.hi); }
+    else if (strip) { l = Math.max(l, strip.lo); r = Math.min(r, strip.hi); }
+  }
+  return x >= l && x < r && y >= t && y < b;
+}
 const cover = $('#cover');
 function applyMode(side, m) {
+  if (side === tuck && m === mode) return; // echo of a mode already applied: keep any pending retract
+  clearTimeout(retractTimer); retractTimer = null;
   tuck = side; mode = m;
   if (side) { noteEl.dataset.tuck = side; noteEl.dataset.mode = m; }
-  else { delete noteEl.dataset.tuck; delete noteEl.dataset.mode; }
-  if (m && m !== 'open') togglePalette(false);
+  else { delete noteEl.dataset.tuck; delete noteEl.dataset.mode; strip = null; }
+  if (m && m !== 'open') {
+    togglePalette(false);
+    if (document.activeElement === editor) editor.blur(); // no typing into a note hidden on the edge
+  }
+  // decide from where the pointer last was, not blindly: a card tucked under a resting cursor must stay hoverable
+  setIgnore(!!side && m !== 'open' && !(pointer && overCard(pointer.x, pointer.y)));
+  setEdgeLabel();
 }
-api.onMode(applyMode);
-// mouseenter can be missed when the window slides under a still cursor, so movement counts too
-document.addEventListener('mousemove', () => {
-  clearTimeout(retractTimer);
-  if (tuck && mode === 'tuck') api.setMode(id, 'peek');
+api.onMode((side, m) => {
+  if (asked === 'peek' && mode === 'peek' && m === 'tuck') refusedAt = performance.now();
+  asked = null;
+  applyMode(side, m);
 });
-document.documentElement.addEventListener('mouseenter', () => {
-  clearTimeout(retractTimer);
-  if (tuck && mode === 'tuck') api.setMode(id, 'peek');
+// where this card's visible strip is in an edge stack, so its tab, title and hit area sit inside it
+api.onTab((pos, len) => {
+  strip = { lo: pos - len / 2, hi: pos + len / 2 }; // window coords
+  noteEl.style.setProperty('--tab', pos - MARGIN + 'px'); // window coords -> card coords
+  noteEl.style.setProperty('--strip', len + 'px');
 });
-document.documentElement.addEventListener('mouseleave', () => {
-  if (!tuck || (mode === 'open' && document.hasFocus())) return;
-  retractTimer = setTimeout(() => api.setMode(id, 'tuck'), mode === 'open' ? 500 : 280);
+function setEdgeLabel() {
+  if (!tuck) return;
+  const t = (label || 'Empty note').slice(0, 40);
+  if (edgeLabel.textContent !== t) edgeLabel.textContent = t;
+}
+// while tucked, the window is mostly empty glass: mouse events pass through it except over the card
+document.addEventListener('mousemove', (e) => {
+  pointer = { x: e.clientX, y: e.clientY };
+  if (!tuck || mode === 'open') return setIgnore(false);
+  const over = overCard(e.clientX, e.clientY);
+  setIgnore(!over);
+  if (over) wantPeek(); else leaveCard(450);
 });
+document.documentElement.addEventListener('mouseleave', () => { pointer = null; leaveCard(mode === 'open' ? 900 : 450); });
 cover.addEventListener('mousedown', (e) => {
   e.preventDefault();
-  api.setMode(id, 'open');
+  setLocalMode('open');
   setTimeout(() => focusEnd(), 120);
 });
 
@@ -332,7 +342,7 @@ window.addEventListener('blur', () => {
   noteEl.classList.remove('focused');
   togglePalette(false);
   flush();
-  if (tuck && mode === 'open') api.setMode(id, 'tuck');
+  if (tuck && mode === 'open') setLocalMode('tuck');
 });
 
 document.addEventListener('mousedown', (e) => {
@@ -340,14 +350,14 @@ document.addEventListener('mousedown', (e) => {
 });
 
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { togglePalette(false); btnDel.classList.remove('confirm'); return; }
+  if (e.key === 'Escape') { togglePalette(false); return; }
   if (!e.ctrlKey || e.altKey) return;
   const k = e.key.toLowerCase();
   const act = {
     n: () => api.create(id),
     w: closeNote,
     h: hideNote,
-    d: askDelete,
+    d: deleteNote,
     '=': () => zoom(1), '+': () => zoom(1), '-': () => zoom(-1), '0': () => zoom(0),
   };
   if (e.shiftKey && k === 'x') { e.preventDefault(); return exec('strikeThrough'); }
